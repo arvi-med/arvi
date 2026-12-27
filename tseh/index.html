@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Быстрый ввод — цех 2 этаж</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f6;font:17px/1.4 Arial,sans-serif;color:#16202b}
+main{max-width:520px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:6px 0 12px}
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:13px;color:#5b6b7c;margin:6px 0 3px}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid #c3ced9;border-radius:8px;background:#fff}
+.name{font-weight:bold;margin-bottom:4px}
+.row{display:flex;gap:8px}.row>div{flex:1;min-width:0}
+input.bad{border-color:#d33;background:#ffecec}
+button{width:100%;font:bold 18px Arial;padding:14px;border:0;border-radius:10px;background:#1565c0;color:#fff;margin-bottom:10px;cursor:pointer}
+button.alt{background:#2e7d32}button.gray{background:#8795a3}
+#err{color:#c62828;font-weight:bold;white-space:pre-line;margin-bottom:8px}
+#out{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{margin:0;padding:10px 4px;font-size:15px;background:#c9d4de;color:#16202b}
+.tabs button.on{background:#1565c0;color:#fff}
+.draft{background:#ef6c00}button.small{font-size:15px;padding:9px;margin:6px 0 0}
+.badge{display:inline-block;background:#fff3cd;color:#7a5200;border-radius:6px;padding:1px 8px;font-size:13px;margin:2px 4px 2px 0}
+.ver{margin-top:8px;border-top:1px solid #dde4ea;padding-top:6px;font:14px/1.5 Consolas,monospace;white-space:pre-wrap}
+.was{background:#ffdede}.now{background:#dcf5dc}
+#editing{font-weight:bold;color:#1565c0}textarea{font:15px/1.5 Consolas,monospace;resize:vertical}
+</style>
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1565c0">
+<link rel="icon" href="icon-192.png">
+</head>
+<body>
+<main>
+<h1>Быстрый ввод — цех 2 этаж</h1>
+<div class="tabs">
+  <button id="t-form">Запись</button><button id="t-drafts">Черновики</button><button id="t-hist">История</button>
+</div>
+<div id="v-list" hidden>
+  <div class="card" id="filter">
+    <div class="row">
+      <div><label for="fdate">дата</label><input type="date" id="fdate"></div>
+      <div><label for="fgoods">товар</label><select id="fgoods"></select></div>
+    </div>
+    <button class="gray small" id="freset">Показать все</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="v-form">
+<div id="editing" class="card" hidden></div>
+<div class="card">
+  <label for="date">Дата</label><input type="date" id="date">
+  <label for="goods">Товар</label><select id="goods"></select>
+  <label for="color">Цвет товара</label><select id="color"></select>
+</div>
+<div id="raws"></div>
+<div class="card">
+  <div class="name">Готовая продукция (если есть)</div>
+  <div class="row">
+    <div><label for="made">сделано</label><input id="made" inputmode="numeric"></div>
+    <div><label for="stock">сдано на склад</label><input id="stock" inputmode="numeric"></div>
+    <div><label for="gscrap">брак</label><input id="gscrap" inputmode="numeric"></div>
+  </div>
+</div>
+<div id="err"></div>
+<button id="done">Готово</button>
+<button class="draft" id="todraft">В черновик</button>
+<div id="out" class="card">
+  <textarea id="text" readonly></textarea>
+  <button class="alt" id="copy">Скопировать</button>
+  <button id="share">Отправить в Telegram</button>
+</div>
+<button class="gray" id="clear">Новая запись</button>
+</div>
+</main>
+<script>
+var DATA = [{"name": "Бахилы высокие (ПЭ)", "colors": ["белый", "синий"], "raws": [{"name": "Резинка швейная", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}, {"name": "Целлофан для высоких бахил", "unit": "кг", "colors": []}]}, {"name": "Бахилы высокие (спанбонд)", "colors": ["белый", "синий"], "raws": [{"name": "Спанбонд SS 35 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Двойка (верх + низ)", "colors": ["жёлтый", "синий", "белый"], "raws": [{"name": "Резинка швейная", "unit": "кг", "colors": []}, {"name": "Спанбонд SS 40 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Имплант-набор", "colors": ["синий"], "raws": [{"name": "Лента фиксирующая", "unit": "кг", "colors": []}, {"name": "Липучки", "unit": "шт", "colors": []}, {"name": "Спанбонд SMS 30 г", "unit": "кг", "colors": []}, {"name": "Стяжка пластиковая", "unit": "шт", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Имплант-набор, стерильный", "colors": ["синий"], "raws": [{"name": "Лента фиксирующая", "unit": "кг", "colors": []}, {"name": "Липучки", "unit": "шт", "colors": []}, {"name": "Спанбонд SMS 30 г", "unit": "кг", "colors": []}, {"name": "Стяжка пластиковая", "unit": "шт", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Комбинезон", "colors": ["жёлтый", "белый", "синий"], "raws": [{"name": "Молния", "unit": "шт", "colors": []}, {"name": "Резинка швейная", "unit": "кг", "colors": []}, {"name": "Спанбонд SS 40 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Маска 3-слойная (пакет 50 шт)", "colors": ["синий", "белый", "розовый", "фиолетовый", "чёрный"], "raws": [{"name": "Гидрофильный слой маски SS 25 г", "unit": "кг", "colors": ["белый", "чёрный"]}, {"name": "Гидрофобный слой маски SS 25 г", "unit": "кг", "colors": ["синий", "белый", "розовый", "фиолетовый", "чёрный"]}, {"name": "Резинка для масок", "unit": "кг", "colors": ["белый", "чёрный"]}, {"name": "Спанбонд SMS 20 г", "unit": "кг", "colors": ["белый", "чёрный"]}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}, {"name": "Фиксатор для масок", "unit": "кг", "colors": []}]}, {"name": "Маска в коробке", "colors": ["синий", "белый", "розовый", "фиолетовый", "чёрный"], "raws": [{"name": "Гидрофильный слой маски SS 25 г", "unit": "кг", "colors": ["белый", "чёрный"]}, {"name": "Гидрофобный слой маски SS 25 г", "unit": "кг", "colors": ["синий", "белый", "розовый", "фиолетовый", "чёрный"]}, {"name": "Коробки для масок", "unit": "шт", "colors": []}, {"name": "Резинка для масок", "unit": "кг", "colors": ["белый", "чёрный"]}, {"name": "Спанбонд SMS 20 г", "unit": "кг", "colors": ["белый", "чёрный"]}, {"name": "Фиксатор для масок", "unit": "кг", "colors": []}]}, {"name": "Нарукавники", "colors": ["белый", "синий"], "raws": [{"name": "Резинка швейная", "unit": "кг", "colors": []}, {"name": "Спанбонд SS 20 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Плащ-накидка для посетителей", "colors": ["белый", "синий"], "raws": [{"name": "Спанбонд SS 20 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х1 · Халат с резинкой на рукавах", "colors": ["синий"], "raws": [{"name": "Резинка швейная", "unit": "кг", "colors": []}, {"name": "Спанбонд SMS 35 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х2 · Халат «рибана»", "colors": ["синий"], "raws": [{"name": "Рибана", "unit": "кг", "colors": []}, {"name": "Спанбонд SMS 35 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х2 · Халат «рибана», стерильный", "colors": ["синий"], "raws": [{"name": "Рибана", "unit": "кг", "colors": []}, {"name": "Спанбонд SMS 35 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х3 · Комплект малый", "colors": ["синий"], "raws": [{"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х3 · Комплект малый (стерильный)", "colors": ["синий"], "raws": [{"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х4 · Комплект большой", "colors": ["синий"], "raws": [{"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}, {"name": "Х5 · Халат с завязкой спереди", "colors": ["синий"], "raws": [{"name": "Резинка швейная", "unit": "кг", "colors": []}, {"name": "Спанбонд SMS 35 г", "unit": "кг", "colors": []}, {"name": "Упаковочный пакет", "unit": "кг", "colors": []}]}];
+function $(id){return document.getElementById(id)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+function options(sel,list){sel.innerHTML="";list.forEach(function(v,i){var o=el("option",null,v);o.value=v;sel.appendChild(o)})}
+function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+function current(){return DATA[$("goods").selectedIndex]}
+
+function field(box,title,kind,unit){
+  var d=el("div");d.appendChild(el("label",null,title));
+  var i=el("input",kind);i.setAttribute("inputmode",unit==="шт"?"numeric":"decimal");
+  d.appendChild(i);box.appendChild(d);
+}
+function draw(){
+  var g=current();
+  options($("color"),g.colors);
+  $("color").parentNode && ($("color").disabled=g.colors.length<2);
+  var box=$("raws");box.innerHTML="";
+  g.raws.forEach(function(r){
+    var c=el("div","card raw");
+    c.appendChild(el("div","name",r.name+", "+r.unit));
+    if(r.colors.length){
+      c.appendChild(el("label",null,"цвет сырья"));
+      var s=el("select","rcolor");options(s,r.colors);c.appendChild(s);
+    }
+    var row=el("div","row");
+    field(row,"взяла","taken",r.unit);field(row,"осталось","rest",r.unit);field(row,"брак","scrap",r.unit);
+    c.appendChild(row);box.appendChild(c);
+  });
+  matchColors();hide();
+}
+function matchColors(){
+  var want=$("color").value;
+  [].forEach.call(document.querySelectorAll(".rcolor"),function(s){
+    for(var i=0;i<s.options.length;i++)if(s.options[i].value===want)s.selectedIndex=i;
+  });
+}
+function hide(){$("out").style.display="none";$("err").textContent=""}
+
+// пустое поле -> null, мусор или минус -> NaN
+function read(input,unit){
+  input.classList.remove("bad");
+  var t=input.value.replace(/\s/g,"").replace(",",".");
+  if(t==="")return null;
+  var ok=(unit==="шт"?/^\d+$/:/^(\d+(\.\d{0,3})?|\.\d{1,3})$/).test(t);
+  if(!ok){input.classList.add("bad");return NaN}
+  return parseFloat(t);
+}
+function fmt(v,unit){return unit==="шт"?String(v):v.toFixed(3).replace(".",",")}
+
+function build(){
+  var g=current(),errors=[],lines=[];
+  var date=$("date").value;
+  if(!date)errors.push("Выберите дату.");
+  else if(date>today())errors.push("Дата позже сегодняшней.");
+  [].forEach.call(document.querySelectorAll(".raw"),function(card,n){
+    var r=g.raws[n],u=r.unit;
+    var t=card.querySelector(".taken"),o=card.querySelector(".rest"),s=card.querySelector(".scrap");
+    var tv=read(t,u),ov=read(o,u),sv=read(s,u);
+    if([tv,ov,sv].some(function(v){return v!==v})){errors.push(r.name+": неверное число"+(u==="шт"?" (нужно целое)":"")+".");return}
+    if(tv===null&&ov===null&&sv===null)return;
+    if(ov===null){o.classList.add("bad");errors.push(r.name+": не указано «осталось».");return}
+    var color=r.colors.length?" ("+card.querySelector(".rcolor").value+")":"";
+    var line=r.name+color+" / "+fmt(tv||0,u)+" / "+fmt(ov,u);
+    if(sv)line+=" / брак "+fmt(sv,u);
+    lines.push(line);
+  });
+  [["made","Сделано"],["stock","Сдано на склад"],["gscrap","Брак готового"]].forEach(function(p){
+    var v=read($(p[0]),"шт");
+    if(v!==v)errors.push(p[1]+": нужно целое число.");
+    else if(v)lines.push(p[1]+" / "+v);
+  });
+  if(!errors.length&&!lines.length)errors.push("Ничего не заполнено.");
+  hide();
+  if(errors.length){$("err").textContent=errors.join("\n");return}
+  var head=g.name+($("color").value?" ("+$("color").value+")":"");
+  save([ru(date),head].concat(lines));
+}
+function showText(t){
+  $("text").value=t;$("text").rows=t.split("\n").length+1;
+  $("out").style.display="block";$("out").scrollIntoView({behavior:"smooth"});
+}
+function copy(){
+  var a=$("text");a.select();a.setSelectionRange(0,a.value.length);
+  var ok=document.execCommand("copy");
+  $("copy").textContent=ok?"Скопировано ✓":"Выделите текст и скопируйте";
+  setTimeout(function(){$("copy").textContent="Скопировать"},2000);
+}
+// ---------- черновики и история (хранятся в этом браузере) ----------
+var KEY="bystryvvod_v1",editId=null,dirty=false,tab="form";
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}}
+function store(list){
+  try{localStorage.setItem(KEY,JSON.stringify(list));return true}
+  catch(e){alert("Не удалось сохранить: память браузера недоступна.");return false}
+}
+function find(list,id){for(var i=0;i<list.length;i++)if(list[i].id===id)return list[i]}
+function ru(d){return d.split("-").reverse().join(".")}
+function stamp(){var d=new Date();return d.toLocaleDateString("ru-RU")+" "+d.toTimeString().slice(0,5)}
+
+function snapshot(){
+  var g=current(),raws=[];
+  [].forEach.call(document.querySelectorAll(".raw"),function(c,n){
+    var sel=c.querySelector(".rcolor");
+    raws.push({name:g.raws[n].name,color:sel?sel.value:"",taken:c.querySelector(".taken").value,
+      rest:c.querySelector(".rest").value,scrap:c.querySelector(".scrap").value});
+  });
+  return {date:$("date").value,goods:g.name,color:$("color").value,raws:raws,
+    made:$("made").value,stock:$("stock").value,gscrap:$("gscrap").value};
+}
+function restore(f){
+  var i=DATA.findIndex(function(g){return g.name===f.goods});
+  if(i<0){alert("Товара «"+f.goods+"» больше нет в списке.");return false}
+  $("goods").selectedIndex=i;draw();
+  $("date").value=f.date;$("color").value=f.color;matchColors();
+  var cards=document.querySelectorAll(".raw");
+  f.raws.forEach(function(r){
+    var n=current().raws.findIndex(function(x){return x.name===r.name});
+    if(n<0)return;
+    var c=cards[n],sel=c.querySelector(".rcolor");
+    if(sel)sel.value=r.color;
+    ["taken","rest","scrap"].forEach(function(k){c.querySelector("."+k).value=r[k]});
+  });
+  ["made","stock","gscrap"].forEach(function(k){$(k).value=f[k]});
+  return true;
+}
+function record(list){
+  var r=editId&&find(list,editId);
+  if(!r){r={id:String(Date.now()),done:null,draft:null,old:[]};list.push(r);editId=r.id}
+  return r;
+}
+function save(lines){
+  var list=load(),r=record(list),form=snapshot();
+  var body=lines.join("\n");
+  if(!r.done||r.done.body!==body){
+    if(r.done)r.old.push(r.done);
+    r.done={form:form,body:body,time:stamp()};
+  }
+  r.draft=null;
+  if(!store(list))return;
+  dirty=false;status(r);
+  showText((r.old.length?"ИЗМЕНЕНО\n":"")+r.done.body);
+}
+function toDraft(){
+  var form=snapshot();
+  var filled=form.made||form.stock||form.gscrap||form.raws.some(function(x){return x.taken||x.rest||x.scrap});
+  if(!filled){$("err").textContent="Ничего не заполнено.";return}
+  var list=load(),r=record(list);
+  r.draft={form:form,time:stamp()};
+  if(!store(list))return;
+  dirty=false;newRecord();show("drafts");
+}
+function status(r){
+  var e=$("editing");
+  e.hidden=!r;$("goods").disabled=!!r;
+  if(r)e.textContent=r.done?"Изменяете запись из истории":"Дописываете черновик";
+}
+function newRecord(){
+  editId=null;dirty=false;status(null);
+  $("date").value=today();draw();
+  ["made","stock","gscrap"].forEach(function(k){$(k).value="";$(k).classList.remove("bad")});
+}
+function canLeave(){return !dirty||confirm("На экране есть несохранённые цифры. Убрать их?")}
+function openRecord(id){
+  if(id!==editId&&!canLeave())return;
+  if(id===editId&&dirty){show("form");return}
+  var r=find(load(),id);
+  newRecord();
+  if(!restore((r.draft||r.done).form))return;
+  editId=id;status(r);show("form");
+}
+
+function button(box,text,cls,fn){var b=el("button","small "+cls,text);b.onclick=fn;box.appendChild(b);return b}
+function versions(box,r){
+  var all=r.old.concat([r.done]);
+  for(var i=all.length-1;i>0;i--){
+    var before=all[i-1].body.split("\n"),after=all[i].body.split("\n");
+    var v=el("div","ver");
+    v.appendChild(el("div",null,"Изменено "+all[i].time+"\n\nБЫЛО:"));
+    before.forEach(function(l){v.appendChild(el("div",after.indexOf(l)<0?"was":null,l))});
+    v.appendChild(el("div",null,"\nСТАЛО:"));
+    after.forEach(function(l){v.appendChild(el("div",before.indexOf(l)<0?"now":null,l))});
+    box.appendChild(v);
+  }
+}
+function renderList(){
+  var list=load(),hist=tab==="hist",fd=$("fdate").value,fg=$("fgoods").value,box=$("list");
+  box.innerHTML="";
+  var rows=list.filter(function(r){
+    var x=hist?r.done:r.draft;
+    return x&&(!hist||((!fd||x.form.date===fd)&&(!fg||x.form.goods===fg)));
+  }).sort(function(a,b){
+    var x=(hist?a.done:a.draft).form.date,y=(hist?b.done:b.draft).form.date;
+    return x<y?1:x>y?-1:b.id-a.id;
+  });
+  if(!rows.length)box.appendChild(el("div","card",hist?"Записей нет.":"Черновиков нет."));
+  rows.forEach(function(r){
+    var x=hist?r.done:r.draft,c=el("div","card");
+    c.appendChild(el("div","name",ru(x.form.date)+" · "+x.form.goods+(x.form.color?" ("+x.form.color+")":"")));
+    c.appendChild(el("label",null,"сохранено "+x.time));
+    if(hist&&r.old.length)c.appendChild(el("span","badge","изменено"));
+    if(hist&&r.draft)c.appendChild(el("span","badge","есть незаконченная правка"));
+    if(!hist&&r.done)c.appendChild(el("span","badge","правка записи из истории"));
+    button(c,hist?"Открыть и изменить":"Дописать","",function(){openRecord(r.id)});
+    if(hist){
+      var msg=el("div","ver"),old=el("div");msg.hidden=old.hidden=true;
+      msg.textContent=(r.old.length?"ИЗМЕНЕНО\n":"")+r.done.body;
+      var cp=el("button","small alt","Скопировать сообщение");
+      button(c,"Сообщение","alt",function(){msg.hidden=cp.hidden=!msg.hidden});
+      c.appendChild(msg);
+      cp.hidden=true;c.appendChild(cp);
+      cp.onclick=function(){
+        var a=el("textarea");a.value=msg.textContent;document.body.appendChild(a);a.select();
+        var ok=document.execCommand("copy");a.remove();
+        cp.textContent=ok?"Скопировано ✓":"Выделите текст и скопируйте";
+      };
+      if(r.old.length){
+        versions(old,r);
+        button(c,"Что было до","gray",function(){old.hidden=!old.hidden});
+        c.appendChild(old);
+      }
+    }else{
+      button(c,"Убрать черновик","gray",function(){
+        if(!confirm(r.done?"Отменить незаконченную правку?":"Убрать этот черновик?"))return;
+        var all=load(),t=find(all,r.id);
+        if(t.done)t.draft=null;else all.splice(all.indexOf(t),1);
+        if(store(all)){if(editId===r.id)newRecord();renderList()}
+      });
+    }
+    box.appendChild(c);
+  });
+  counts();
+}
+function counts(){
+  var l=load();
+  $("t-drafts").textContent="Черновики ("+l.filter(function(r){return r.draft}).length+")";
+  $("t-hist").textContent="История ("+l.filter(function(r){return r.done}).length+")";
+}
+function show(t){
+  tab=t;
+  $("v-form").hidden=t!=="form";$("v-list").hidden=t==="form";$("filter").hidden=t!=="hist";
+  ["form","drafts","hist"].forEach(function(n){$("t-"+n).classList.toggle("on",n===t)});
+  if(t!=="form")renderList();else counts();
+  window.scrollTo(0,0);
+}
+
+options($("goods"),DATA.map(function(g){return g.name}));
+$("date").value=today();$("date").max=today();
+$("goods").onchange=function(){newRecord()};
+$("color").onchange=function(){matchColors();hide()};
+$("v-form").addEventListener("input",function(e){if(e.target.id!=="goods"&&e.target.id!=="text"){dirty=true;hide()}});
+$("done").onclick=build;
+$("copy").onclick=copy;
+$("share").onclick=function(){
+  var text=$("text").value;
+  if(navigator.share)navigator.share({text:text});
+  else window.open("https://t.me/share/url?url="+encodeURIComponent(" ")+"&text="+encodeURIComponent(text));
+};
+$("clear").onclick=function(){if(canLeave())newRecord()};
+$("todraft").onclick=toDraft;
+["form","drafts","hist"].forEach(function(n){$("t-"+n).onclick=function(){show(n);if(n==="form")counts()}});
+options($("fgoods"),[""].concat(DATA.map(function(g){return g.name})));
+$("fgoods").options[0].textContent="все";
+$("fdate").onchange=$("fgoods").onchange=renderList;
+$("freset").onclick=function(){$("fdate").value="";$("fgoods").value="";renderList()};
+draw();show("form");
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
