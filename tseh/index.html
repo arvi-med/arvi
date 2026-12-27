@@ -35,6 +35,8 @@ button.alt{background:#2e7d32}button.gray{background:#8795a3}
 <body>
 <main>
 <h1>Быстрый ввод — цех 2 этаж</h1>
+<button class="alt" id="install">⬇ Установить на телефон</button>
+<div id="ihelp" class="card" hidden></div>
 <div class="tabs">
   <button id="t-form">Запись</button><button id="t-drafts">Черновики</button><button id="t-hist">История</button>
 </div>
@@ -342,5 +344,18 @@ $("freset").onclick=function(){$("fdate").value="";$("fgoods").value="";renderLi
 draw();show("form");
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js");</script>
+<script>
+(function(){
+  var b=document.getElementById("install"),h=document.getElementById("ihelp"),ask=null;
+  if(matchMedia("(display-mode: standalone)").matches){b.hidden=true;return}
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ask=e;h.hidden=true});
+  window.addEventListener("appinstalled",function(){b.hidden=true;h.hidden=false;h.textContent="Установлено. Значок «Цех 2» на экране телефона или в списке приложений."});
+  b.onclick=function(){
+    if(ask){ask.prompt();ask=null;return}
+    h.hidden=false;h.style.whiteSpace="pre-line";
+    h.textContent="Сразу установить не получилось. Сделайте так:\n1. Откройте эту страницу в Google Chrome (не внутри Telegram).\n2. Подождите 10 секунд и нажмите кнопку ещё раз.\n3. Если не помогло: три точки ⋮ в Chrome → «Установить приложение» или «Добавить на гл. экран» (пролистайте меню вниз).\nЕсли приложение уже установлено, ищите значок «Цех 2».";
+  };
+})();
+</script>
 </body>
 </html>
