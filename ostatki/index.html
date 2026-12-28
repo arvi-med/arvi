@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Остатки сырья</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Остатки">
+<meta name="theme-color" content="#1565c0">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f6;color:#17212b;font:18px/1.35 -apple-system,Roboto,Arial,sans-serif;padding-bottom:30px}
+header{position:sticky;top:0;background:#1565c0;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;z-index:2}
+h1{margin:0 0 8px;font-size:20px}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;background:#0d4f99;color:#fff}
+.tabs button.on{background:#fff;color:#1565c0}
+main{max-width:600px;margin:0 auto;padding:12px}
+label{display:block;margin:10px 0 4px;font-weight:600}
+input{width:100%;font-size:20px;padding:12px;border:1px solid #b8c4d0;border-radius:10px;background:#fff}
+button{font-size:18px;font-weight:600;border:0;border-radius:10px;padding:12px;background:#dbe4ee;color:#17212b}
+.main{width:100%;margin-top:14px;background:#2e7d32;color:#fff}
+.card{background:#fff;border-radius:10px;padding:12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;word-break:break-word}
+.card b{white-space:nowrap}
+.row{display:flex;gap:8px;margin-top:10px}
+.row button{flex:1}
+.hint{margin-top:8px;color:#4a5b6c;font-size:16px}
+#msg{margin-top:12px;padding:12px;border-radius:10px;background:#d9f0da;display:none}
+.edit{background:#fff;border:2px solid #1565c0;border-radius:10px;padding:12px;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Остатки сырья</h1>
+  <div class="tabs">
+    <button id="t1" class="on">Добавить</button>
+    <button id="t2">Архив</button>
+  </div>
+</header>
+<main>
+  <section id="add">
+    <label for="name">Название</label>
+    <input id="name" autocomplete="off" placeholder="Например: СМС синий">
+    <label for="qty">Количество</label>
+    <input id="qty" inputmode="decimal" autocomplete="off" placeholder="0">
+    <button class="main" id="save">Сохранить в архив</button>
+    <div id="msg"></div>
+    <div class="hint" id="hint"></div>
+    <div id="list"></div>
+  </section>
+  <section id="arc" hidden>
+    <input id="find" placeholder="Поиск по названию" autocomplete="off">
+    <div class="hint" id="total"></div>
+    <div id="items"></div>
+    <div class="row"><button id="share">Отправить список</button></div>
+  </section>
+</main>
+<script>
+var KEY="arvi-ostatki", data=load(), editing=-1;
+function $(i){return document.getElementById(i)}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){alert("Не удалось сохранить! Телефон не даёт записать данные.");return false}}
+function norm(s){return s.trim().replace(/\s+/g," ").toLowerCase().replace(/ё/g,"е")}
+function num(s){s=String(s).replace(/\s/g,"").replace(",",".");return /^\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN}
+function fmt(n){return String(Math.round(n*1000)/1000).replace(".",",")}
+function findName(n,skip){for(var i=0;i<data.length;i++)if(i!==skip&&norm(data[i].n)===norm(n))return i;return -1}
+function sortData(){data.sort(function(a,b){return a.n.localeCompare(b.n,"ru")})}
+function card(x){var d=document.createElement("div");d.className="card";var s=document.createElement("span"),b=document.createElement("b");s.textContent=x.n;b.textContent=fmt(x.q);d.appendChild(s);d.appendChild(b);return d}
+
+function drawAdd(){
+  var t=norm($("name").value), L=$("list"); L.innerHTML="";
+  var same=t?findName($("name").value):-1;
+  var shown=data.filter(function(x){return !t||norm(x.n).indexOf(t)>=0});
+  $("hint").textContent = same>=0 ? "Такое сырьё уже есть: "+fmt(data[same].q)+". Количество прибавится."
+    : t ? "Будет создано новое сырьё."+(shown.length?" Или выберите из имеющихся:":"")
+    : data.length ? "Уже есть (нажмите, чтобы добавить к нему):" : "Пока ничего не записано.";
+  shown.forEach(function(x){var c=card(x);c.onclick=function(){$("name").value=x.n;$("msg").style.display="none";drawAdd();$("qty").focus();window.scrollTo(0,0)};L.appendChild(c)});
+}
+$("name").oninput=function(){$("msg").style.display="none";drawAdd()};
+$("save").onclick=function(){
+  var n=$("name").value.trim().replace(/\s+/g," "), q=num($("qty").value);
+  if(!n){alert("Напишите название");return}
+  if(isNaN(q)||q<=0){alert("Напишите количество цифрами, например 25 или 2,5");return}
+  var i=findName(n), text, before=JSON.stringify(data);
+  if(i>=0){var old=data[i].q;data[i].q=Math.round((old+q)*1000)/1000;text=data[i].n+": "+fmt(old)+" + "+fmt(q)+" = "+fmt(data[i].q)}
+  else{data.push({n:n,q:q});sortData();text="Новое: "+n+" — "+fmt(q)}
+  if(!store()){data=JSON.parse(before);return}
+  $("name").value="";$("qty").value="";
+  $("msg").textContent="Сохранено. "+text;$("msg").style.display="block";
+  drawAdd();
+};
+
+function drawArc(){
+  var t=norm($("find").value), L=$("items"); L.innerHTML="";
+  $("total").textContent=data.length?"Всего названий: "+data.length+". Нажмите на строку, чтобы изменить.":"Архив пуст.";
+  data.forEach(function(x,i){
+    if(t&&norm(x.n).indexOf(t)<0)return;
+    if(i!==editing){var c=card(x);c.onclick=function(){editing=i;drawArc()};L.appendChild(c);return}
+    var e=document.createElement("div");e.className="edit";
+    e.innerHTML='<label>Название</label><input class="en"><label>Количество</label><input class="eq" inputmode="decimal"><div class="row"><button class="ok">Сохранить</button><button class="no">Отмена</button><button class="del">Удалить</button></div>';
+    var en=e.querySelector(".en"),eq=e.querySelector(".eq");en.value=x.n;eq.value=fmt(x.q);
+    e.querySelector(".ok").onclick=function(){
+      var n=en.value.trim().replace(/\s+/g," "), q=num(eq.value);
+      if(!n){alert("Напишите название");return}
+      if(isNaN(q)){alert("Напишите количество цифрами");return}
+      if(findName(n,i)>=0){alert("Сырьё с таким названием уже есть в архиве");return}
+      data[i]={n:n,q:q};sortData();store();editing=-1;drawArc();
+    };
+    e.querySelector(".no").onclick=function(){editing=-1;drawArc()};
+    e.querySelector(".del").onclick=function(){if(confirm("Удалить «"+x.n+"» из архива?")){data.splice(i,1);store();editing=-1;drawArc()}};
+    L.appendChild(e);
+  });
+}
+$("find").oninput=function(){editing=-1;drawArc()};
+$("share").onclick=function(){
+  if(!data.length){alert("Архив пуст");return}
+  var text="Остатки сырья "+new Date().toLocaleDateString("ru-RU")+"\n"+data.map(function(x,i){return (i+1)+". "+x.n+" — "+fmt(x.q)}).join("\n");
+  if(navigator.share)navigator.share({text:text}).catch(function(){});
+  else if(navigator.clipboard)navigator.clipboard.writeText(text).then(function(){alert("Список скопирован")});
+  else prompt("Скопируйте список",text);
+};
+function tab(a){$("add").hidden=!a;$("arc").hidden=a;$("t1").className=a?"on":"";$("t2").className=a?"":"on";editing=-1;a?drawAdd():drawArc()}
+$("t1").onclick=function(){tab(true)};
+$("t2").onclick=function(){tab(false)};
+drawAdd();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
