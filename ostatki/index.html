@@ -41,6 +41,8 @@ button{font-size:18px;font-weight:600;border:0;border-radius:10px;padding:12px;b
   </div>
 </header>
 <main>
+  <button class="main" id="inst" style="margin:0 0 4px;background:#e65100">Скачать на телефон</button>
+  <div id="how" class="edit" hidden></div>
   <section id="add">
     <label for="name">Название</label>
     <input id="name" autocomplete="off" placeholder="Например: СМС синий">
@@ -126,6 +128,16 @@ function tab(a){$("add").hidden=!a;$("arc").hidden=a;$("t1").className=a?"on":""
 $("t1").onclick=function(){tab(true)};
 $("t2").onclick=function(){tab(false)};
 drawAdd();
+var ask=null, app=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+if(app)$("inst").hidden=true;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ask=e});
+window.addEventListener("appinstalled",function(){$("inst").hidden=true;$("how").hidden=true});
+$("inst").onclick=function(){
+  if(ask){ask.prompt();ask=null;return}
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  $("how").innerHTML=ios?"<b>iPhone:</b><br>1. Откройте эту страницу в Safari.<br>2. Нажмите «Поделиться» (квадрат со стрелкой).<br>3. «На экран Домой».<br>4. «Добавить».":"<b>Android:</b><br>1. Откройте эту страницу в Chrome.<br>2. Нажмите три точки справа вверху.<br>3. «Установить приложение» или «Добавить на главный экран».";
+  $("how").hidden=!$("how").hidden;
+};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script>
